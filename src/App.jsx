@@ -1,79 +1,107 @@
 import { useEffect, useState } from 'react'
-import InputSection from './components/InputSection'
-import LoadingSpinner from './components/LoadingSpinner'
-import ScriptDisplay from './components/ScriptDisplay'
-import { generateViralScript } from './services/openai.service'
+import ChatWindow from './components/ChatWindow'
+import ProfilePanel from './components/ProfilePanel'
+import RecommendationPanel from './components/RecommendationPanel'
+import TypingIndicator from './components/TypingIndicator'
+import { generateCareerGuidance } from './services/openai.service'
+
+const WELCOME_MESSAGE =
+  'Tell me your interests and goals, and I will recommend career paths, required skills, and a personalized roadmap.'
 
 function App() {
-  const [topic, setTopic] = useState('')
-  const [tone, setTone] = useState('Bold')
-  const [script, setScript] = useState(null)
+  const [profile, setProfile] = useState({
+    interests: 'AI tools, design, and building products',
+    background: 'Beginner coder with strong communication skills',
+    weeklyHours: '8-10',
+    timeline: '6 months',
+  })
+  const [messages, setMessages] = useState([{ role: 'assistant', text: WELCOME_MESSAGE }])
+  const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [guidance, setGuidance] = useState(null)
 
   useEffect(() => {
     if (error) setError('')
-  }, [topic, tone])
+  }, [input, profile, error])
 
-  const handleGenerateScript = async () => {
-    if (!topic.trim()) {
-      setError('Please enter a topic first.')
+  const handleSend = async () => {
+    const trimmed = input.trim()
+    if (!trimmed) {
+      setError('Enter a message so I can generate recommendations.')
       return
     }
 
+    const userTurn = { role: 'user', text: trimmed }
+    const nextMessages = [...messages, userTurn]
+
+    setInput('')
+    setMessages(nextMessages)
     setLoading(true)
-    setError('')
+
     try {
-      const response = await generateViralScript(topic, tone)
-      setScript(response)
+      const response = await generateCareerGuidance({
+        message: trimmed,
+        profile,
+        history: nextMessages,
+      })
+
+      setGuidance(response)
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', text: response.assistantMessage },
+      ])
     } catch (err) {
-      setScript(null)
-      setError(err instanceof Error ? err.message : 'Unable to generate script.')
+      setError(
+        err instanceof Error ? err.message : 'Failed to generate career guidance.',
+      )
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-slate-950 px-4 py-10 font-body text-slate-100 sm:px-6">
+    <main className="relative min-h-screen overflow-hidden bg-slate-950 px-4 py-8 font-body text-slate-100 sm:px-6">
       <div className="pointer-events-none absolute inset-0">
-        <div className="absolute left-1/2 top-[-120px] h-[420px] w-[420px] -translate-x-1/2 rounded-full bg-cyan-500/20 blur-3xl" />
-        <div className="absolute bottom-[-160px] right-[-40px] h-[320px] w-[320px] rounded-full bg-fuchsia-500/20 blur-3xl" />
+        <div className="absolute -left-16 top-0 h-64 w-64 rounded-full bg-sky-500/20 blur-3xl" />
+        <div className="absolute right-0 top-40 h-72 w-72 rounded-full bg-emerald-500/20 blur-3xl" />
+        <div className="absolute bottom-0 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-orange-500/15 blur-3xl" />
       </div>
-      <div className="relative mx-auto flex w-full max-w-5xl flex-col gap-8">
-        <header className="space-y-3 text-center">
-          <p className="text-xs uppercase tracking-[0.32em] text-cyan-300">
-            Frontend-Only AI Architect
-          </p>
-          <h1 className="font-display text-4xl leading-tight text-white sm:text-5xl">
-            Viral Reel Script Writer
-          </h1>
-          <p className="mx-auto max-w-2xl text-sm text-slate-300 sm:text-base">
-            Input a boring topic and generate a 30-second viral script with hooks,
-            punchy value points, visual cues, CTA loop, caption styling, and music BPM.
-          </p>
-        </header>
 
-        <InputSection
-          topic={topic}
-          tone={tone}
-          loading={loading}
-          onTopicChange={setTopic}
-          onToneChange={setTone}
-          onSubmit={handleGenerateScript}
-        />
+      <div className="relative mx-auto grid w-full max-w-7xl gap-6 lg:grid-cols-[320px_1fr]">
+        <ProfilePanel profile={profile} setProfile={setProfile} />
 
-        {error && (
-          <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-            {error}
-          </div>
-        )}
+        <section className="space-y-6">
+          <header className="rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur-xl">
+            <p className="text-xs uppercase tracking-[0.28em] text-sky-300">
+              Career Guidance Chatbot
+            </p>
+            <h1 className="mt-2 font-display text-3xl text-white sm:text-4xl">
+              Career Path Recommender
+            </h1>
+            <p className="mt-2 text-sm text-slate-300">
+              Get role recommendations, skill priorities, and a personalized learning roadmap in one conversation.
+            </p>
+          </header>
 
-        {loading && <LoadingSpinner />}
+          <ChatWindow
+            messages={messages}
+            input={input}
+            onInputChange={setInput}
+            onSend={handleSend}
+            loading={loading}
+          />
 
-        {!loading && script && (
-          <ScriptDisplay script={script} key={`${script.hook}-${script.cta}`} />
-        )}
+          {loading && <TypingIndicator />}
+
+          {error && (
+            <div className="rounded-2xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+              {error}
+            </div>
+          )}
+
+          {guidance && <RecommendationPanel guidance={guidance} />}
+        </section>
       </div>
     </main>
   )

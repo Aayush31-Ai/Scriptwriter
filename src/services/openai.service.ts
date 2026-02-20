@@ -1,17 +1,43 @@
 import OpenAI from 'openai'
 
-export interface ViralScript {
-  hook: string
-  body: Array<{
-    point: string
-    visualCue: string
-  }>
-  cta: string
-  styling: {
-    fontStyles: string[]
-    captionHexColors: string[]
-    musicBpm: string
-  }
+export interface ProfileInput {
+  interests: string
+  background: string
+  weeklyHours: string
+  timeline: string
+}
+
+export interface CareerPath {
+  role: string
+  fitReason: string
+  salaryRange: string
+  demandLevel: string
+}
+
+export interface SkillRecommendation {
+  skill: string
+  reason: string
+  level: 'Beginner' | 'Intermediate' | 'Advanced'
+}
+
+export interface RoadmapStep {
+  phase: string
+  duration: string
+  focus: string
+  deliverables: string[]
+  resources: string[]
+}
+
+export interface CareerGuidance {
+  assistantMessage: string
+  careerPaths: CareerPath[]
+  requiredSkills: SkillRecommendation[]
+  roadmap: RoadmapStep[]
+}
+
+interface ChatTurn {
+  role: 'user' | 'assistant'
+  text: string
 }
 
 const GROQ_KEY = import.meta.env.VITE_GROQ_API_KEY
@@ -23,73 +49,132 @@ const openai = new OpenAI({
   dangerouslyAllowBrowser: true,
 })
 
-const VIRAL_SYSTEM_PROMPT = `
-Act as a Viral Reel Growth Hacker. Transform the user's input into a high-retention 30-second script.
+const SYSTEM_PROMPT = `
+You are a practical career strategist chatbot.
 
-Output strictly as valid JSON with this exact structure:
+Your job:
+- Recommend 3 realistic career paths.
+- List high-impact required skills.
+- Build a personalized learning roadmap.
+
+Return strictly valid JSON with this exact shape:
 {
-  "hook": "Pattern interrupt hook for 0-3 seconds",
-  "body": [
-    { "point": "Punchy value point 1", "visualCue": "Visual suggestion 1" },
-    { "point": "Punchy value point 2", "visualCue": "Visual suggestion 2" },
-    { "point": "Punchy value point 3", "visualCue": "Visual suggestion 3" }
+  "assistantMessage": "short conversational response (4-7 sentences)",
+  "careerPaths": [
+    {
+      "role": "Career role",
+      "fitReason": "Why this fits the user",
+      "salaryRange": "Estimated salary range",
+      "demandLevel": "High | Medium | Emerging"
+    }
   ],
-  "cta": "A seamless CTA that loops back to the start",
-  "styling": {
-    "fontStyles": ["2-4 font suggestions"],
-    "captionHexColors": ["3-5 hex colors"],
-    "musicBpm": "Recommended BPM range"
-  }
+  "requiredSkills": [
+    {
+      "skill": "Skill name",
+      "reason": "Why this skill matters",
+      "level": "Beginner | Intermediate | Advanced"
+    }
+  ],
+  "roadmap": [
+    {
+      "phase": "Phase title",
+      "duration": "Time range",
+      "focus": "Main focus of this phase",
+      "deliverables": ["Portfolio or milestone outcomes"],
+      "resources": ["Specific course/book/platform/resource ideas"]
+    }
+  ]
 }
 
 Rules:
-- Keep language crisp and creator-friendly.
-- Make it retention-first, scroll-stopping, and easy to perform on camera.
-- Keep to a realistic 30-second structure.
+- Keep recommendations realistic and actionable.
+- Personalize using the user's profile and latest message.
+- Roadmap must be sequenced from fundamentals to job-ready outcomes.
+- Avoid generic advice.
 `
 
-const normalizeScript = (raw: any): ViralScript => {
-  const safeBody = Array.isArray(raw?.body) ? raw.body.slice(0, 3) : []
-  while (safeBody.length < 3) {
-    safeBody.push({ point: 'Add a sharp value point.', visualCue: 'Quick jump cut.' })
-  }
+const asString = (value: unknown, fallback = ''): string =>
+  typeof value === 'string' ? value.trim() : fallback
+
+const normalizeGuidance = (raw: any): CareerGuidance => {
+  const careerPaths = Array.isArray(raw?.careerPaths) ? raw.careerPaths.slice(0, 3) : []
+  const requiredSkills = Array.isArray(raw?.requiredSkills)
+    ? raw.requiredSkills.slice(0, 8)
+    : []
+  const roadmap = Array.isArray(raw?.roadmap) ? raw.roadmap.slice(0, 5) : []
 
   return {
-    hook: String(raw?.hook ?? '').trim(),
-    body: safeBody.map((entry: any) => ({
-      point: String(entry?.point ?? '').trim(),
-      visualCue: String(entry?.visualCue ?? '').trim(),
+    assistantMessage: asString(
+      raw?.assistantMessage,
+      'I mapped a personalized direction for you below.',
+    ),
+    careerPaths: careerPaths.map((path: any) => ({
+      role: asString(path?.role, 'Career Path'),
+      fitReason: asString(path?.fitReason, 'Strong alignment with your stated goals.'),
+      salaryRange: asString(path?.salaryRange, 'Varies by region and experience'),
+      demandLevel: asString(path?.demandLevel, 'Medium'),
     })),
-    cta: String(raw?.cta ?? '').trim(),
-    styling: {
-      fontStyles: Array.isArray(raw?.styling?.fontStyles)
-        ? raw.styling.fontStyles.map((font: unknown) => String(font))
-        : ['Poppins Bold', 'Manrope SemiBold'],
-      captionHexColors: Array.isArray(raw?.styling?.captionHexColors)
-        ? raw.styling.captionHexColors.map((color: unknown) => String(color))
-        : ['#F8FAFC', '#22D3EE', '#FB7185'],
-      musicBpm: String(raw?.styling?.musicBpm ?? '105-120 BPM'),
-    },
+    requiredSkills: requiredSkills.map((skill: any) => ({
+      skill: asString(skill?.skill, 'Core skill'),
+      reason: asString(skill?.reason, 'Essential for role performance.'),
+      level: asString(skill?.level, 'Beginner') as
+        | 'Beginner'
+        | 'Intermediate'
+        | 'Advanced',
+    })),
+    roadmap: roadmap.map((step: any) => ({
+      phase: asString(step?.phase, 'Phase'),
+      duration: asString(step?.duration, '2-4 weeks'),
+      focus: asString(step?.focus, 'Build practical competency.'),
+      deliverables: Array.isArray(step?.deliverables)
+        ? step.deliverables.map((item: unknown) => String(item)).slice(0, 4)
+        : ['Complete one practical milestone.'],
+      resources: Array.isArray(step?.resources)
+        ? step.resources.map((item: unknown) => String(item)).slice(0, 4)
+        : ['Use one course + one project-based resource.'],
+    })),
   }
 }
 
-export const generateViralScript = async (
-  topic: string,
-  tone: string,
-): Promise<ViralScript> => {
+export const generateCareerGuidance = async ({
+  message,
+  profile,
+  history,
+}: {
+  message: string
+  profile: ProfileInput
+  history: ChatTurn[]
+}): Promise<CareerGuidance> => {
   if (!GROQ_KEY) {
     throw new Error('Missing VITE_GROQ_API_KEY in your environment.')
   }
 
+  const serializedHistory = history
+    .slice(-6)
+    .map((turn) => `${turn.role.toUpperCase()}: ${turn.text}`)
+    .join('\n')
+
   const completion = await openai.chat.completions.create({
     model: AI_MODEL,
-    temperature: 0.9,
+    temperature: 0.6,
     response_format: { type: 'json_object' },
     messages: [
-      { role: 'system', content: VIRAL_SYSTEM_PROMPT },
+      { role: 'system', content: SYSTEM_PROMPT },
       {
         role: 'user',
-        content: `Topic: "${topic.trim()}"\nTone: "${tone}"\nCreate the best viral reel script now.`,
+        content: `
+User profile:
+- Interests: ${profile.interests || 'Not provided'}
+- Background: ${profile.background || 'Not provided'}
+- Weekly learning hours: ${profile.weeklyHours || 'Not provided'}
+- Target timeline: ${profile.timeline || 'Not provided'}
+
+Conversation history:
+${serializedHistory || 'No prior turns'}
+
+Latest user message:
+${message}
+`,
       },
     ],
   })
@@ -100,8 +185,7 @@ export const generateViralScript = async (
   }
 
   try {
-    const parsed = JSON.parse(content)
-    return normalizeScript(parsed)
+    return normalizeGuidance(JSON.parse(content))
   } catch {
     throw new Error('AI response was not valid JSON.')
   }

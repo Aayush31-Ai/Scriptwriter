@@ -1,37 +1,32 @@
-# Viral Reel Script Writer
+# Career Path Chatbot
 
-A React + Vite frontend app that turns a boring topic into a high-retention 30-second reel script using AI.
+A React + Vite AI chatbot that recommends career paths, required skills, and a personalized learning roadmap.
 
-## Features
+## What It Does
 
-- AI-generated reel script with:
-  - Hook (0-3s pattern interrupt)
-  - 3 punchy value points + visual cues
-  - CTA loop
-  - Caption styling suggestions (fonts + hex colors)
-  - Music BPM recommendation
-- Service-oriented AI layer in `src/services/openai.service.ts`
-- Dark-themed glassmorphism UI (Tailwind CSS)
-- GSAP animations:
-  - Custom loading spinner
-  - Staggered reveal of generated script lines
+- Conversational chatbot for career guidance
+- Recommends 3 role-aligned career paths
+- Lists role-critical skills with levels
+- Generates a phased learning roadmap with deliverables and resources
+- Personalizes output using your profile (interests, background, weekly hours, timeline)
 
 ## Tech Stack
 
 - React (Hooks: `useState`, `useEffect`)
-- Vite
-- Tailwind CSS
-- GSAP
+- Tailwind CSS (dark glassmorphism UI)
+- GSAP (animated typing indicator + staggered recommendation reveal)
 - OpenAI SDK (`openai`) with Groq OpenAI-compatible endpoint
+- Vite
 
 ## Project Structure
 
 ```text
 src/
   components/
-    InputSection.jsx
-    LoadingSpinner.jsx
-    ScriptDisplay.jsx
+    ChatWindow.jsx
+    ProfilePanel.jsx
+    RecommendationPanel.jsx
+    TypingIndicator.jsx
   services/
     openai.service.ts
   App.jsx
@@ -40,42 +35,41 @@ src/
 
 ## Environment Variables
 
-Create a `.env` file in the root:
+Create `.env` in the project root:
 
 ```env
 VITE_GROQ_API_KEY=your_groq_api_key_here
 VITE_AI_MODEL=openai/gpt-oss-20b
 ```
 
-Default model fallback in code:
-
-- `openai/gpt-oss-20b`
-
-## Install & Run
+## Run Locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-Build for production:
+## Build
 
 ```bash
 npm run build
 npm run preview
 ```
 
-## How AI Generation Works
+## AI Service Design
 
-1. User enters topic + tone in `InputSection`.
-2. `App.jsx` triggers `generateViralScript(topic, tone)`.
-3. `openai.service.ts` calls Groq via OpenAI SDK:
-   - `baseURL: https://api.groq.com/openai/v1`
-   - `dangerouslyAllowBrowser: true`
-4. Response is parsed as strict JSON and normalized.
-5. `ScriptDisplay` renders animated output.
+`src/services/openai.service.ts` contains all AI communication.
 
-## Notes
+- `generateCareerGuidance({ message, profile, history })`
+- Sends profile + chat context to model
+- Expects strict JSON response containing:
+  - `assistantMessage`
+  - `careerPaths[]`
+  - `requiredSkills[]`
+  - `roadmap[]`
+- Normalizes output to prevent UI breakage
 
-- This is a frontend-only architecture by design.
-- API key is used in-browser (`dangerouslyAllowBrowser: true`), so use restricted keys and rotate regularly.
+## Security Note
+
+This is a frontend-only architecture and uses browser-side keys (`dangerouslyAllowBrowser: true`).
+Use restricted keys and rotate them regularly.
